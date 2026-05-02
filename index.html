@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fish Bowl</title>
+    <style>
+        :root {
+            --water: #000b14;
+            --neon: #00f2ff;
+            --gold: #ffda00;
+            --danger: #ff4d4d;
+            --success: #00ff88;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: var(--water);
+            color: white;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        #game-container {
+            width: 100%;
+            max-width: 950px;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 30px;
+            border-radius: 15px;
+            border: 1px solid var(--neon);
+        }
+
+        .input-section { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 15px 0; }
+        textarea { width: 100%; height: 100px; background: #000; color: var(--neon); border: 1px solid #333; padding: 10px; box-sizing: border-box; }
+        input { background: #000; color: white; border: 1px solid #444; padding: 10px; border-radius: 5px; }
+
+        .fish-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-top: 25px; }
+        .fish-card { background: #011627; border: 2px solid #333; padding: 20px; border-radius: 12px; }
+        .fish-card.offer { border-color: var(--success); }
+        .fish-card.out { border-color: var(--danger); opacity: 0.6; }
+
+        .deal-badge { background: var(--gold); color: black; padding: 8px; font-weight: bold; display: block; margin: 15px 0; border-radius: 4px; text-align: center; }
+        .keyword-count { font-size: 0.7em; color: var(--neon); text-transform: uppercase; }
+
+        button { width: 100%; padding: 15px; background: var(--neon); border: none; font-weight: bold; cursor: pointer; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <h1 style="text-align: center; color: var(--neon); letter-spacing: 5px;">FISH BOWL</h1>
+    <p style="text-align: center; font-size: 0.8em; color: #888;">PITCH DEALS TO 5 FISH</p>
+    
+    <div id="setup">
+        <textarea id="bizDesc" placeholder="Describe your product..."></textarea>
+        <div class="input-section">
+            <input type="number" id="askAmt" placeholder="Ask ($)">
+            <input type="number" id="askEq" placeholder="Equity (%)">
+        </div>
+        <button onclick="pitchToFish()">PITCH TO THE PANEL</button>
+    </div>
+
+    <div id="results" style="display:none;">
+        <div class="fish-grid" id="fish-panel"></div>
+        <button onclick="location.reload()" style="background: #444; color: white; margin-top: 20px;">NEW PITCH</button>
+    </div>
+</div>
+
+<script>
+    const KEYWORDS = {
+        // Money & Tech
+        "ai": "Technology is the future.", "app": "Scalable software.", "smart": "Very clever.", "data": "Valuable info.", "robot": "Automation win.",
+        "green": "Eco-friendly.", "solar": "Power from above.", "clean": "Pure profits.", "trash": "Recycling cash.", "organic": "Natural growth.",
+        "pizza": "Tasty margins.", "coffee": "Addictive sales.", "wine": "Classy play.", "sugar": "Sweet money.", "food": "CPG staple.",
+        "gold": "Shiny value.", "luxury": "Premium feel.", "diamond": "High end.", "fashion": "Style icon.", "makeup": "Beauty play.",
+        "dogs": "Pet tech boom.", "kids": "Parent market.", "health": "Wellness niche.", "safe": "Low risk.", "water": "Essential play.",
+        "crypto": "Digital gold?", "cloud": "SaaS king.", "quantum": "Nerd power.", "hacker": "Security play.", "fast": "Quick flip.",
+        "space": "Final frontier.", "magic": "Illusionist.", "music": "Sound of cash.", "stolen": "Illegal.", "scam": "Fraud.",
+        "bomb": "Dangerous. TNT go boom boom.", "poison": "Toxic.", "drug": "Legal or Ilegal", "shady": "Sketchy.", "fire": "Watching things burn is the best.", "research": "Studying is key.", "better": "Improvement is vital", // Tech & Future
+"chip": "Micro-processing is the backbone of tech.",
+"vibe": "The brand energy is trending.",
+"stream": "Live content is a massive market.",
+"pixel": "The digital art style is nostalgic.",
+"sensor": "Hardware that feels the world.",
+"drone": "The sky is full of logistics.",
+"voice": "Hands-free interaction is the goal.",
+"battery": "Energy storage is the bottleneck.",
+
+// Green & Nature
+"wind": "Harnessing the breeze for profit.",
+"ocean": "Sustainability from the deep.",
+"plant": "Vegan alternatives are booming.",
+"soil": "Better farming, better yields.",
+"cycle": "Circular economies reduce waste.",
+"forest": "Carbon credits are big business.",
+
+// Food & Lifestyle
+"spice": "Flavor profiles are unique here.",
+"tea": "A calming alternative to coffee.",
+"snack": "Convenience eating is a winner.",
+"meat": "Protein is always in demand.",
+"bread": "The bakery market is consistent.",
+"fruit": "Sweet, natural, and healthy.",
+"gym": "The fitness world is evergreen.",
+"sleep": "Optimization of rest is a huge niche.",
+
+// Luxury & Commerce
+"silver": "A solid secondary asset.",
+"watch": "Timepieces are about status.",
+"shoes": "Sneaker culture is a goldmine.",
+"home": "Real estate and decor are booming.",
+"travel": "People want experiences, not things.",
+"event": "Live gatherings are back.",
+"card": "Collectibles are the new stocks.",
+
+// Social & Security
+"trust": "Reputation is everything in business.",
+"lock": "Security and privacy are paramount.",
+"share": "Community-driven growth.",
+"truth": "Transparency wins customers.",
+"hidden": "Mystery creates marketing buzz.",
+
+// Red Flags (Hates/Risk)
+"fake": "I can smell a knock-off from here.",
+"broke": "Financial instability is a hard pass.",
+"cheap": "Low quality kills a premium brand.",
+"slow": "If you aren't first, you're last.",
+"old": "This tech is already outdated.",
+"boring": "There is no spark in this pitch.",
+"messy": "Operational chaos is too risky.",
+"arson": "ARSON!!! HELL YEAH!",
+"illegal": "Nice and Illegal, too."
+};
+
+    const FISH_PROFILES = [
+    { 
+        name: "Remy", 
+        trait: "Tech Visionary", 
+        likes: ["ai", "app", "smart", "data", "robot", "cloud", "quantum", "research", "chip", "pixel", "battery", "sensor", "vibe", "hacker"],
+        hates: ["shady", "trash", "scam", "bomb", "old", "slow", "boring"],
+        bidMod: 1.0, 
+        eqMod: 0
+    },
+    { 
+    name: "Landon", 
+    trait: "Serious Fish", 
+    likes: ["data", "safe", "lock", "trust", "truth", "gold", "silver", "water", "food", "research"],
+    hates: ["vibe", "magic", "fashion", "hidden", "shady", "messy", "scam", "crypto"],
+    bidMod: 0.85, // He offers less money because he thinks his name is worth more
+    eqMod: 15     // He wants a much bigger piece of the pie
+    },
+    { 
+        name: "Finn V.", 
+        trait: "Chaos Speculator", 
+        likes: ["shady", "poison", "drug", "scam", "bomb", "stolen", "hacker", "fake", "hidden", "fire", "arson", "illegal"],
+        hates: ["health", "safe", "trust", "clean"],
+        bidMod: 1.4, 
+        eqMod: 10
+    },
+    { 
+        name: "William", 
+        trait: "Legal & Fast", 
+        likes: ["fast", "crypto", "sugar", "magic", "data", "safe", "research", "shoes", "travel", "event", "card", "stream"],
+        hates: ["shady", "poison", "drug", "scam", "bomb", "slow", "broke"],
+        bidMod: 0.7, 
+        eqMod: 20
+    },
+    { 
+        name: "Gabriel", 
+        trait: "Social Impact", 
+        likes: ["kids", "health", "smart", "green", "safe", "organic", "sleep", "plant", "fruit", "share", "tea", "bread"],
+        hates: ["crypto", "hacker", "bomb", "spice", "meat", "cheap"],
+        bidMod: 1.0, 
+        eqMod: 2,
+    }
+];
+
+const LANDON_PHRASES = {
+    approve: [
+        "I’m going to make you an offer, but I want a royalty until I get my money back. Let's talk.",
+        "I can take this behind the barn and shoot it, or I can make you rich. I'll do the latter.",
+        "You have a real business here. I’m going to offer you a deal you can’t refuse."
+    ],
+    almost: [
+        "You’re a 'nothing-burger' right now. Come back when you have sales. I'm out.",
+        "I like the product, but I hate the valuation. You’re delusional. I'm out.",
+        "There is no 'moat' around this business. Anyone can copy you. I'm passing."
+    ],
+    skeptical: [
+        "This is a hobby, not a business. Go back to your day job. I'm out.",
+        "You're a shark-tank 'cockroach'. You'll survive, but you'll never be big. I'm out.",
+        "I don't get out of bed for margins this small. You're dead to me."
+    ],
+    disaster: [
+        "This is a crying shame. You've wasted my time and your life. I'm out.",
+        "I’m going to do you a favor: I'm saying no so you stop losing money. Get out.",
+        "This idea is toxic waste. Take it away before it infects the rest of the bowl.",
+    ]
+};
+    function pitchToFish() {
+        const desc = document.getElementById('bizDesc').value.toLowerCase();
+        const ask = parseFloat(document.getElementById('askAmt').value) || 100000;
+        const eq = parseFloat(document.getElementById('askEq').value) || 10;
+        const fishPanel = document.getElementById('fish-panel');
+        fishPanel.innerHTML = '';
+        
+        let detected = Object.keys(KEYWORDS).filter(k => desc.includes(k));
+
+        const SPEECH_BANKS = {
+            approve: [
+                "This is a solid pitch and I'm ready to make a move.",
+                "I love where this is going. Let's talk numbers.",
+                "You've convinced me. This is a winner.",
+                "This is a stroke of genius. This company can make millions if you chose wisely"
+            ],
+            almost: [
+                "You're close, but it's not quite strong enough for my portfolio. I'm out.",
+                "I like the direction, but I need to see more traction first. I'm out.",
+                "There is potential here, but I'm not feeling it today. I'm out.",
+                "Look, for the most part, this seems great. But I need to see just a bit more proof that this could be succesful. I'm out."
+            ],
+            skeptical: [
+                "I'm just not seeing the vision. There are too many red flags for me. I'm out.",
+                "The numbers don't add up for me, and the concept is shaky. I'm out.",
+                "I've seen this before and it didn't work then either. I'm out.",
+                "This just doesn't add up for me. The concepts are shaky, and the vision is just non-existent. I'm out."
+            ],
+            disaster: [
+                "This is a disaster. I'm offended you even brought this here. I'm out.",
+                "Stop talking. This is the worst thing I've heard all year. I'm out.",
+                "I wouldn't invest in this if it was the last business on earth. I'm out."
+                "I've been on this show for 5 years and this is the worst product I've ever seen. I'm out."
+            ]
+        };
+
+        // Helper to get random phrase
+        const getPhrase = (type) => {
+            const bank = SPEECH_BANKS[type];
+            return bank[Math.floor(Math.random() * bank.length)];
+        };
+
+        FISH_PROFILES.forEach(fish => {
+            let hitList = detected.filter(k => fish.likes.includes(k));
+            let hateList = detected.filter(k => fish.hates.includes(k));
+            
+            let score = (hitList.length * 1) + (hateList.length * -0.5);
+            let isInterested = score >= 3;
+
+            let speech = "";
+// Check if we are dealing with Landon
+const bank = (fish.name === "Landon") ? LANDON_PHRASES : SPEECH_BANKS;
+
+if (isInterested) {
+    let randomLike = hitList[Math.floor(Math.random() * hitList.length)];
+    const approveBank = (fish.name === "Landon") ? LANDON_PHRASES.approve : SPEECH_BANKS.approve;
+    speech = `${KEYWORDS[randomLike]} ${approveBank[Math.floor(Math.random() * approveBank.length)]}`;
+} else {
+    let tier = "";
+    if (score <= 0) tier = "disaster";
+    else if (score <= 1.5) tier = "skeptical";
+    else tier = "almost";
+    
+    const rejectBank = (fish.name === "Landon") ? LANDON_PHRASES[tier] : SPEECH_BANKS[tier];
+    speech = rejectBank[Math.floor(Math.random() * rejectBank.length)];
+}
+
+            const card = document.createElement('div');
+            card.className = `fish-card ${isInterested ? 'offer' : 'out'}`;
+            
+            let money = Math.round((ask * fish.bidMod) / 1000) * 1000;
+            let finalEq = Math.min(eq + fish.eqMod, 40);
+
+            card.innerHTML = `
+                <div class="keyword-count">${fish.trait}</div>
+                <h3 style="margin:5px 0; color:var(--neon)">${fish.name}</h3>
+                <p style="font-size:0.85em; min-height:60px;"><em>"${speech}"</em></p>
+                ${isInterested ? `
+                    <div class="deal-badge">$${money.toLocaleString()} for ${finalEq}%</div>
+                    <button onclick="alert('Deal accepted!')">ACCEPT</button>
+                ` : `<div style="color:var(--danger); font-weight:bold; margin-top:20px; text-align:center;">OUT</div>`}
+            `;
+            fishPanel.appendChild(card);
+        });
+
+        document.getElementById('setup').style.display = 'none';
+        document.getElementById('results').style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
